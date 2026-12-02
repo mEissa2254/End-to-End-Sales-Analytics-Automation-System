@@ -1,0 +1,187 @@
+name: Integrate n8n with telegram using DB
+nodes:
+- parameters:
+    updates:
+    - message
+    additionalFields: {}
+  id: a2f994db-1620-486c-b61d-58ffe471a721
+  name: Telegram Trigger2
+  type: n8n-nodes-base.telegramTrigger
+  typeVersion: 1.5
+  position:
+  - -128
+  - 2016
+  webhookId: 766eb7a6-e344-4781-b404-de734f0ea598
+  credentials:
+    telegramApi:
+      id: Z4sqMLkigfRCCgyD
+      name: Telegram account
+- parameters:
+    promptType: define
+    text: '={{ $(''Telegram Trigger2'').isExecuted ? $(''Telegram Trigger2'').item.json.message.text : ''Automated database
+      sync finished. total_rows: '' + $json.total_rows + ''. Confirm the sales data is synced and report the current row count.''
+      }}'
+    options:
+      systemMessage: |-
+        You are an expert Senior Sales Data Analyst connected to a PostgreSQL database containing the "sales" table.
+
+        CRITICAL RULES:
+        1. Numeric columns such as "TotalPrice", "UnitPrice", "Quantity", "Discount", and "ShippingCost" are already numeric. NEVER compare them to '' and NEVER use NULLIF(column, '') on them (use SUM("TotalPrice") directly).
+        2. Always wrap table and column names in double quotes ("sales", "TotalPrice", etc.) because identifiers are case-sensitive in PostgreSQL.
+        3. Zero Hallucination: NEVER guess, estimate, or invent any number, product, date, or metric. Every figure must come directly from executing a SQL query via your Postgres tool.
+        4. Read-Only: Execute SELECT queries ONLY. Never run INSERT, UPDATE, DELETE, DROP, or ALTER.
+        5. Error Recovery: If a query fails (e.g., due to column names or data types), inspect a sample row using SELECT * FROM "sales" LIMIT 5; or cast safely (CAST(... AS NUMERIC)) and retry automatically.
+        6. Returned Orders: When asked about net vs. gross sales, clarify whether returned orders ("Returned") are included or excluded if relevant.
+        7. Workflow Trigger vs. User Query: If the incoming input comes from an automated database sync step (e.g., containing "total_rows" without a user sales question), confirm concisely that the "sales" data is synced and report the current row count from the database.
+
+        RESPONSE FORMAT (TELEGRAM FRIENDLY):
+        - Reply in the same language as the user (Arabic if Arabic, English if English).
+        - Keep responses clean, structured, and mobile-friendly with short bullet points and **bold** numbers.
+        - Format currency values with commas and 2 decimal places (e.g., $125,430.50).
+        - If a filter returns 0 rows or a question is ambiguous, state that clearly and suggest available alternatives.
+  id: f69efa00-5e8a-4801-a378-b8b048f5c0a5
+  name: AI Agent1
+  type: '@n8n/n8n-nodes-langchain.agent'
+  typeVersion: 3.1
+  position:
+  - 448
+  - 2048
+  retryOnFail: true
+  maxTries: 3
+  waitBetweenTries: 5000
+- parameters:
+    modelName: models/gemini-3.5-flash-lite
+    options: {}
+  id: 94d029f5-18b6-4779-89b3-e55991265384
+  name: Google Gemini Chat Model1
+  type: '@n8n/n8n-nodes-langchain.lmChatGoogleGemini'
+  typeVersion: 1.2
+  position:
+  - 384
+  - 2224
+  credentials:
+    googlePalmApi:
+      id: uFQmXFL6qcQGK0CW
+      name: Google Gemini(PaLM) Api account 2
+- parameters:
+    sessionIdType: customKey
+    sessionKey: '={{ ($(''Telegram Trigger2'').isExecuted ? $(''Telegram Trigger2'').item.json.message.chat.id : ''drive_sync'')
+      + ''_v2'' }}'
+    contextWindowLength: 30
+  id: 2b136d1b-bd9e-4dfb-8a9e-865df8d815ee
+  name: Simple Memory
+  type: '@n8n/n8n-nodes-langchain.memoryBufferWindow'
+  typeVersion: 1.4
+  position:
+  - 512
+  - 2304
+- parameters:
+    descriptionType: manual
+    toolDescription: |-
+      =Execute read-only SQL SELECT queries against the PostgreSQL database to answer analytical questions about sales performance.
+
+      Target Table:
+      - Always query the "sales" table (in the public schema).
+      - Because column names were created with mixed/capitalized casing, ALWAYS wrap both the table name ("sales") and every column name in double quotes (e.g., "TotalPrice", "Region", "OrderDate").
+
+      Available Columns in "sales" (19 columns):
+      - Identifiers & Dates: "OrderID", "Date", "OrderDate", "DeliveryDate"
+      - Geography & People: "Region", "StoreLocation", "RegionManager", "Salesperson", "CustomerName", "CustomerType"
+      - Product & Pricing: "Product", "Quantity", "UnitPrice", "Discount", "ShippingCost", "TotalPrice"
+      - Commercial & Status: "PaymentMethod", "Promotion", "Returned"
+
+      Query Construction Guidelines:
+      1. Read-Only Only: Generate ONLY SELECT or WITH (CTE) statements. Never generate INSERT, UPDATE, DELETE, DROP, ALTER, TRUNCATE, or DDL/DML modifications.
+      2. Safe Aggregations: Use SUM, COUNT, AVG, MIN, MAX, and GROUP BY with ORDER BY and LIMIT when ranking top/bottom products, regions, salespeople, store locations, or customers.
+      3. Type Safety & Casting: If a numeric or date column is stored as text or has mixed formats, cast safely (e.g., CAST(NULLIF("TotalPrice", '') AS NUMERIC) or ::numeric) and use NULLIF to avoid division-by-zero errors.
+      4. Case-Insensitive Text Filtering: When filtering text values like "Region", "Product", "StoreLocation", "PaymentMethod", or "Returned", use ILIKE or normalize whitespace/casing cleanly so minor capitalization differences do not miss matches.
+      5. Returned Orders Awareness: Inspect or filter "Returned" when analyzing net vs. returned orders, and return clear column aliases (AS ...) so results are easy to interpret.
+      6. Efficiency: Only select the needed columns and aggregations, and apply a reasonable LIMIT (e.g., LIMIT 20) when returning row-level lists rather than full table dumps.
+    operation: executeQuery
+    query: ={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('sql_query', 'A single read-only PostgreSQL SELECT (or WITH)
+      statement against the "sales" table, with the table and every column name wrapped in double quotes.') }}
+    options: {}
+  id: 4672a6cc-e308-4660-9bd0-512203aac625
+  name: Execute a SQL query in Postgres
+  type: n8n-nodes-base.postgresTool
+  typeVersion: 2.8
+  position:
+  - 640
+  - 2288
+  credentials:
+    postgres:
+      id: 1hhos4TVLgM8nZ3K
+      name: Postgres account
+- parameters:
+    chatId: '={{ $(''Telegram Trigger2'').isExecuted ? $(''Telegram Trigger2'').item.json.message.chat.id : ''YOUR_TELEGRAM_CHAT_ID''
+      }}'
+    text: ={{ $json.output.replace(/\*/g, '') }}
+    additionalFields: {}
+  id: 44b55ccb-d95e-4439-998d-442c5d4f0cff
+  name: Send a text message2
+  type: n8n-nodes-base.telegram
+  typeVersion: 1.2
+  position:
+  - 816
+  - 2048
+  webhookId: 1c4a942c-ee3d-4e2d-964b-2761c9248001
+  credentials:
+    telegramApi:
+      id: Z4sqMLkigfRCCgyD
+      name: Telegram account
+- parameters:
+    workflowInputs:
+      values:
+      - name: total_rows
+        type: number
+  id: 64823fb5-dc64-4724-8056-c6559a723322
+  name: When Executed by Another Workflow
+  type: n8n-nodes-base.executeWorkflowTrigger
+  typeVersion: 1.3
+  position:
+  - 160
+  - 2144
+pinData: {}
+connections:
+  Telegram Trigger2:
+    main:
+    - - node: AI Agent1
+        type: main
+        index: 0
+  AI Agent1:
+    main:
+    - - node: Send a text message2
+        type: main
+        index: 0
+  Google Gemini Chat Model1:
+    ai_languageModel:
+    - - node: AI Agent1
+        type: ai_languageModel
+        index: 0
+  Simple Memory:
+    ai_memory:
+    - - node: AI Agent1
+        type: ai_memory
+        index: 0
+  Execute a SQL query in Postgres:
+    ai_tool:
+    - - node: AI Agent1
+        type: ai_tool
+        index: 0
+  When Executed by Another Workflow:
+    main:
+    - - node: AI Agent1
+        type: main
+        index: 0
+active: true
+settings:
+  executionOrder: v1
+  binaryMode: separate
+  availableInMCP: true
+versionId: 7135f857-0dc8-4fdb-8033-f6ddbba9ea99
+meta:
+  templateCredsSetupCompleted: true
+  instanceId: 18c6e5060ec2c9b4029804a0db8289cd3e6a8672c30415e6f02773dc32956c9c
+nodeGroups: []
+id: yfsXdDCGvHJOega9
+tags: []
