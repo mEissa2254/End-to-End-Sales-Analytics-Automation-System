@@ -1,0 +1,237 @@
+{
+  "name": "Drive to Postgres Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1z8xVnXCXnKJsOFjAnyBcnhbMogsRz6-r",
+          "mode": "list",
+          "cachedResultName": "collect in one file",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1z8xVnXCXnKJsOFjAnyBcnhbMogsRz6-r"
+        },
+        "event": "fileUpdated",
+        "options": {}
+      },
+      "id": "84d5f4c5-8af8-4f08-b621-07213624bdfc",
+      "name": "Google Drive Trigger",
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1072,
+        2320
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "MuCOl6LZoO4jSiZD",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "1mi_jlD_4qLkQ7d7E_bTdC_hWY22lJxsB",
+          "mode": "list",
+          "cachedResultName": "Product-Sales-Region.xlsx",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1mi_jlD_4qLkQ7d7E_bTdC_hWY22lJxsB/edit?usp=drivesdk&ouid=115254940897353915122&rtpof=true&sd=true"
+        },
+        "options": {}
+      },
+      "id": "12fea1de-7b49-4187-b651-e5fa055729af",
+      "name": "Download file",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -880,
+        2320
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "MuCOl6LZoO4jSiZD",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://YOUR-API-HOST/clean-sales",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "ngrok-skip-browser-warning",
+              "value": "true"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "efac4af8-4eae-4efc-b49d-7e0f2315c206",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -640,
+        2336
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) AS total_rows FROM sales;",
+        "options": {}
+      },
+      "id": "6561c457-e2ff-4165-bd6f-0ae4aba91603",
+      "name": "Execute a SQL query",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -416,
+        2336
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "1hhos4TVLgM8nZ3K",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "yfsXdDCGvHJOega9",
+          "cachedResultName": "Integrate n8n with telegram using DB"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "total_rows": "={{ Number($json.total_rows) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "total_rows",
+              "displayName": "total_rows",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "836c7bb1-4362-4bbe-ba80-7bf8bc9045c0",
+      "name": "Notify Telegram Bot",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        -128,
+        2320
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Notify Telegram Bot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "215ad848-2435-4a24-9380-90ae1d6790f3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "18c6e5060ec2c9b4029804a0db8289cd3e6a8672c30415e6f02773dc32956c9c"
+  },
+  "nodeGroups": [
+    {
+      "id": "2da2a537-09ce-40c3-8e53-97953de7bbdb",
+      "name": "Sync sales and notify",
+      "nodeIds": [
+        "12fea1de-7b49-4187-b651-e5fa055729af",
+        "efac4af8-4eae-4efc-b49d-7e0f2315c206",
+        "6561c457-e2ff-4165-bd6f-0ae4aba91603",
+        "836c7bb1-4362-4bbe-ba80-7bf8bc9045c0"
+      ],
+      "description": "Sends the updated sales file for cleaning, counts rows in the database, then has the Telegram bot report the result"
+    }
+  ],
+  "id": "u9LmUQZTFmGAwEt0",
+  "tags": []
+}
