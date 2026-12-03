@@ -1,5 +1,4 @@
 [README (1).md](https://github.com/user-attachments/files/35761849/README.1.md)
-[README (1).md](https://github.com/user-attachments/files/35744601/README.1.md)
 # Sales Data Pipeline: Google Drive → Cleaning API → PostgreSQL → Telegram AI Bot
 
 An end-to-end automation built with **n8n**, **FastAPI**, **PostgreSQL (Supabase)** and **Google Gemini**.
